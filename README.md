@@ -25,7 +25,7 @@ MIT
 
 ```Groovy
 //Jitpack
-implementation "ci.pc.aide:Json540:1.0.2"
+implementation "ci.pc.aide:Logger:1.0.0"
 //or
-implementation "com.github.AideTeam:Json540:1.0.2"
+implementation "com.github.AideTeam:Logger:1.0.0"
 ```
