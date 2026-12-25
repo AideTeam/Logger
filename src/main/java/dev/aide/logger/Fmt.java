@@ -6,85 +6,60 @@ import java.text.DecimalFormatSymbols;
 import java.util.Locale;
 
 public class Fmt {
+    private static final int MAX_CACHED_PRECISION = 32;
+
+    private static final ThreadLocal<Formats> FORMATS = ThreadLocal.withInitial(Formats::new);
+
     public static String fmt(String s, Object[] o, int i) {
         if (s == null) return null;
         if (o == null || i == 0) return s;
+        if (s.indexOf('{') < 0 && s.indexOf('\\') < 0) return s;
 
-        StringBuilder sb = new StringBuilder();
-        int i1 = 0;
-        int i2 = o.length;
-        int i3 = s.length();
+        StringBuilder sb = new StringBuilder(s.length() + 16);
+        int argIndex = 0;
+        int len = s.length();
 
-        for (int i4 = 0; i4 < i3; i4++) {
-            char c = s.charAt(i4);
+        for (int pos = 0; pos < len; pos++) {
+            char c = s.charAt(pos);
             if (c == '\\') {
-                if (i4 + 1 < i3) {
-                    char c1 = s.charAt(i4 + 1);
-                    if (c1 == '\\' || c1 == '{') {
-                        sb.append(c1);
-                        i4++;
+                if (pos + 1 < len) {
+                    char next = s.charAt(pos + 1);
+                    if (next == '\\' || next == '{') {
+                        sb.append(next);
+                        pos++;
                         continue;
                     }
                 }
                 sb.append(c);
             } else if (c == '{') {
-                int i5 = -1;
-                for (int i6 = i4 + 1; i6 < i3; i6++) {
-                    if (s.charAt(i6) == '}') {
-                        i5 = i6;
-                        break;
-                    }
-                }
-                if (i5 < 0) {
+                int close = s.indexOf('}', pos + 1);
+                if (close < 0) {
                     sb.append(c);
                     continue;
                 }
-                String s1 = s.substring(i4 + 1, i5);
-                i4 = i5;
-
-                if (i1 >= i2) {
-                    sb.append("{").append(s1).append("}");
+                if (argIndex >= i) {
+                    sb.append(s, pos, close + 1);
+                    pos = close;
                     continue;
                 }
-                Object o1 = o[i1++];
-
-                if (s1.isEmpty()) {
-                    sb.append(o1);
-                } else if (s1.matches("^\\.\\d+f$")) {
-                    try {
-                        DecimalFormat df = getDecimalFormat(s1, false);
-                        sb.append(df.format(o1));
-                    } catch (Exception _) {
-                        sb.append(o1);
-                    }
-                } else if (s1.matches("^,\\.\\d+f$")) {
-                    try {
-                        DecimalFormat df = getDecimalFormat(s1, true);
-                        sb.append(df.format(o1));
-                    } catch (Exception _) {
-                        sb.append(o1);
-                    }
-                } else if (s1.matches("^d$")) {
-                    try {
-                        DecimalFormatSymbols dfs = new DecimalFormatSymbols(Locale.US);
-                        DecimalFormat df = new DecimalFormat("0", dfs);
-                        df.setRoundingMode(RoundingMode.HALF_UP);
-                        sb.append(df.format(o1));
-                    } catch (Exception _) {
-                        sb.append(o1);
-                    }
-                } else if (s1.matches("^,d$")) {
-                    try {
-                        DecimalFormatSymbols dfs = new DecimalFormatSymbols(Locale.US);
-                        DecimalFormat df = new DecimalFormat("#,##0", dfs);
-                        df.setRoundingMode(RoundingMode.HALF_UP);
-                        sb.append(df.format(o1));
-                    } catch (Exception _) {
-                        sb.append(o1);
-                    }
-                } else {
-                    sb.append(o1);
+                Object arg = o[argIndex++];
+                if (close == pos + 1) {
+                    sb.append(arg);
+                    pos = close;
+                    continue;
                 }
+                int precision = parsePrecision(s, pos + 1, close);
+                if (precision < 0) {
+                    sb.append(arg);
+                } else {
+                    try {
+                        boolean grouped = s.charAt(pos + 1) == ',';
+                        sb.append(fixedFormat(precision, grouped).format(arg));
+                    } catch (Exception _) {
+                        sb.append(arg);
+                    }
+                }
+                pos = close;
             } else {
                 sb.append(c);
             }
@@ -92,26 +67,69 @@ public class Fmt {
         return sb.toString();
     }
 
-    private static DecimalFormat getDecimalFormat(String s, boolean b) {
-        String s1 = s.startsWith(",") ? s.substring(1) : s;
-        int i = Integer.parseInt(s1.substring(1, s1.length() - 1));
-        String s2;
-        if (b) {
-            if (i <= 0) {
-                s2 = "#,##0";
-            } else {
-                s2 = "#,##0." + "0".repeat(i);
-            }
+    /**
+     * Returns the number of fractional digits for a numeric placeholder, or -1 if the
+     * placeholder is not a supported numeric format.
+     */
+    private static int parsePrecision(String s, int start, int end) {
+        if (start >= end) return -1;
+        char first = s.charAt(start);
+        if (first == 'd') {
+            return end == start + 1 ? 0 : -1;
+        }
+        int digitsStart;
+        if (first == ',') {
+            if (start + 2 == end && s.charAt(start + 1) == 'd') return 0;
+            if (start + 2 >= end || s.charAt(start + 1) != '.') return -1;
+            digitsStart = start + 2;
+        } else if (first == '.') {
+            digitsStart = start + 1;
         } else {
-            if (i <= 0) {
-                s2 = "0";
-            } else {
-                s2 = "0." + "0".repeat(i);
-            }
+            return -1;
+        }
+
+        int digitsEnd = end - 1;
+        if (digitsEnd <= digitsStart || s.charAt(digitsEnd) != 'f') return -1;
+        int precision = 0;
+        for (int j = digitsStart; j < digitsEnd; j++) {
+            char c = s.charAt(j);
+            if (c < '0' || c > '9') return -1;
+            int digit = c - '0';
+            if (precision > (Integer.MAX_VALUE - digit) / 10) return -1;
+            precision = precision * 10 + digit;
+        }
+        return precision;
+    }
+
+    private static DecimalFormat fixedFormat(int precision, boolean grouped) {
+        Formats formats = FORMATS.get();
+        DecimalFormat[] cache = grouped ? formats.groupedFixed : formats.fixed;
+        if (precision > MAX_CACHED_PRECISION) {
+            return createFormat(precision, grouped);
+        }
+        DecimalFormat df = cache[precision];
+        if (df == null) {
+            df = createFormat(precision, grouped);
+            cache[precision] = df;
+        }
+        return df;
+    }
+
+    private static DecimalFormat createFormat(int precision, boolean grouped) {
+        String pattern;
+        if (grouped) {
+            pattern = precision <= 0 ? "#,##0" : "#,##0." + "0".repeat(precision);
+        } else {
+            pattern = precision <= 0 ? "0" : "0." + "0".repeat(precision);
         }
         DecimalFormatSymbols dfs = new DecimalFormatSymbols(Locale.US);
-        DecimalFormat df = new DecimalFormat(s2, dfs);
+        DecimalFormat df = new DecimalFormat(pattern, dfs);
         df.setRoundingMode(RoundingMode.HALF_UP);
         return df;
+    }
+
+    private static final class Formats {
+        private final DecimalFormat[] fixed = new DecimalFormat[MAX_CACHED_PRECISION + 1];
+        private final DecimalFormat[] groupedFixed = new DecimalFormat[MAX_CACHED_PRECISION + 1];
     }
 }

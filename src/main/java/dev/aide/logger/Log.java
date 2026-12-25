@@ -14,8 +14,8 @@ public class Log implements LogInterface {
     private static final String LOG_FORMAT_THROWABLE_WARN = "${color256:240}[${time:HH:mm:ss}] [${handle}|${thread}] [${color:reset}${color:yellow}${level}${color:reset}${color256:240}]${color:reset} ${color:yellow}${message}${color:reset}";
     private static final String LOG_FORMAT_THROWABLE_ERROR = "${color256:240}[${time:HH:mm:ss}] [${handle}|${thread}] [${color:reset}${color:red}${level}${color:reset}${color256:240}]${color:reset} ${color:red}${message}${color:reset}";
     private static final String LOG_FORMAT_THROWABLE_DEBUG = "${color256:240}[${time:HH:mm:ss}] [${handle}|${thread}] [${color:reset}${colorRgb:181,181,239}${level}${color:reset}${color256:240}]${color:reset} ${colorRgb:181,181,239}${message}${color:reset}";
-    private static final String LOG_FORMAT_THROWABLE_TRACE = "${color256:240}[${time:HH:mm:ss}] [${handle}|${thread}] [${color:reset}${colorRgb:135,206,235}${level}${color:reset}${color256:240}]${color:reset} ${colorRgb:181,181,239}${message}${color:reset}";
-    private static final String LOG_FORMAT_THROWABLE_FATAL = "${color256:240}[${time:HH:mm:ss}] [${handle}|${thread}] [${color:reset}${colorRgb:128,0,0}${level}${color:reset}${color256:240}]${color:reset} ${colorRgb:181,181,239}${message}${color:reset}";
+    private static final String LOG_FORMAT_THROWABLE_TRACE = "${color256:240}[${time:HH:mm:ss}] [${handle}|${thread}] [${color:reset}${colorRgb:135,206,235}${level}${color:reset}${color256:240}]${color:reset} ${colorRgb:135,206,235}${message}${color:reset}";
+    private static final String LOG_FORMAT_THROWABLE_FATAL = "${color256:240}[${time:HH:mm:ss}] [${handle}|${thread}] [${color:reset}${colorRgb:128,0,0}${level}${color:reset}${color256:240}]${color:reset} ${colorRgb:128,0,0}${message}${color:reset}";
 
     private static volatile boolean LOG_COLOR = Boolean.parseBoolean(System.getProperty("Log.color", "true"));
     private static volatile boolean LOG_INFO = Boolean.parseBoolean(System.getProperty("Log.info", "true"));
@@ -182,7 +182,7 @@ public class Log implements LogInterface {
             case DEBUG -> LOG_DEBUG = b;
             case TRACE -> LOG_TRACE = b;
             case FATAL -> LOG_FATAL = b;
-        };
+        }
     }
 
     @Override
