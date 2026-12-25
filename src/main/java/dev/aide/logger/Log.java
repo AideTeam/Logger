@@ -8,16 +8,22 @@ public class Log implements LogInterface {
     private static final String LOG_FORMAT_WARN = "${color256:240}[${time:HH:mm:ss}] [${color:reset}${handle}${color256:240}|${color:reset}${thread}${color256:240}] [${color:reset}${color:yellow}${level}${color:reset}${color256:240}]${color:reset} ${message}";
     private static final String LOG_FORMAT_ERROR = "${color256:240}[${time:HH:mm:ss}] [${color:reset}${handle}${color256:240}|${color:reset}${thread}${color256:240}] [${color:reset}${color:red}${level}${color:reset}${color256:240}]${color:reset} ${message}";
     private static final String LOG_FORMAT_DEBUG = "${color256:240}[${time:HH:mm:ss}] [${color:reset}${handle}${color256:240}|${color:reset}${thread}${color256:240}] [${color:reset}${colorRgb:181,181,239}${level}${color:reset}${color256:240}]${color:reset} ${message}";
+    private static final String LOG_FORMAT_TRACE = "${color256:240}[${time:HH:mm:ss}] [${color:reset}${handle}${color256:240}|${color:reset}${thread}${color256:240}] [${color:reset}${colorRgb:135,206,235}${level}${color:reset}${color256:240}]${color:reset} ${message}";
+    private static final String LOG_FORMAT_FATAL = "${color256:240}[${time:HH:mm:ss}] [${color:reset}${handle}${color256:240}|${color:reset}${thread}${color256:240}] [${color:reset}${colorRgb:128,0,0}${level}${color:reset}${color256:240}]${color:reset} ${message}";
     private static final String LOG_FORMAT_THROWABLE_INFO = "${color256:240}[${time:HH:mm:ss}] [${handle}|${thread}] [${color:reset}${colorRgb:100,149,237}${level}${color:reset}${color256:240}]${color:reset} ${colorRgb:100,149,237}${message}${color:reset}";
     private static final String LOG_FORMAT_THROWABLE_WARN = "${color256:240}[${time:HH:mm:ss}] [${handle}|${thread}] [${color:reset}${color:yellow}${level}${color:reset}${color256:240}]${color:reset} ${color:yellow}${message}${color:reset}";
     private static final String LOG_FORMAT_THROWABLE_ERROR = "${color256:240}[${time:HH:mm:ss}] [${handle}|${thread}] [${color:reset}${color:red}${level}${color:reset}${color256:240}]${color:reset} ${color:red}${message}${color:reset}";
     private static final String LOG_FORMAT_THROWABLE_DEBUG = "${color256:240}[${time:HH:mm:ss}] [${handle}|${thread}] [${color:reset}${colorRgb:181,181,239}${level}${color:reset}${color256:240}]${color:reset} ${colorRgb:181,181,239}${message}${color:reset}";
+    private static final String LOG_FORMAT_THROWABLE_TRACE = "${color256:240}[${time:HH:mm:ss}] [${handle}|${thread}] [${color:reset}${colorRgb:135,206,235}${level}${color:reset}${color256:240}]${color:reset} ${colorRgb:181,181,239}${message}${color:reset}";
+    private static final String LOG_FORMAT_THROWABLE_FATAL = "${color256:240}[${time:HH:mm:ss}] [${handle}|${thread}] [${color:reset}${colorRgb:128,0,0}${level}${color:reset}${color256:240}]${color:reset} ${colorRgb:181,181,239}${message}${color:reset}";
 
     private static volatile boolean LOG_COLOR = Boolean.parseBoolean(System.getProperty("Log.color", "true"));
     private static volatile boolean LOG_INFO = Boolean.parseBoolean(System.getProperty("Log.info", "true"));
     private static volatile boolean LOG_WARN = Boolean.parseBoolean(System.getProperty("Log.warn", "true"));
     private static volatile boolean LOG_ERROR = Boolean.parseBoolean(System.getProperty("Log.error", "true"));
     private static volatile boolean LOG_DEBUG = Boolean.parseBoolean(System.getProperty("Log.debug", "false"));
+    private static volatile boolean LOG_TRACE = Boolean.parseBoolean(System.getProperty("Log.trace", "false"));
+    private static volatile boolean LOG_FATAL = Boolean.parseBoolean(System.getProperty("Log.fatal", "true"));
 
     private static void log(LogLevelEnum level, String handle, String message, Throwable t) {
         String format;
@@ -26,6 +32,8 @@ public class Log implements LogInterface {
             case WARN -> LOG_FORMAT_WARN;
             case ERROR -> LOG_FORMAT_ERROR;
             case DEBUG -> LOG_FORMAT_DEBUG;
+            case TRACE -> LOG_FORMAT_TRACE;
+            case FATAL -> LOG_FORMAT_FATAL;
         };
 
         Map<String, String> vars = TemplateParse.buildVars(level.name(), handle, message);
@@ -52,6 +60,8 @@ public class Log implements LogInterface {
             case WARN -> LOG_FORMAT_THROWABLE_WARN;
             case ERROR -> LOG_FORMAT_THROWABLE_ERROR;
             case DEBUG -> LOG_FORMAT_THROWABLE_DEBUG;
+            case TRACE -> LOG_FORMAT_THROWABLE_TRACE;
+            case FATAL -> LOG_FORMAT_THROWABLE_FATAL;
         };
 
         Set<Throwable> visited = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
@@ -130,6 +140,26 @@ public class Log implements LogInterface {
             public void debug(String format, Object... args) {
                 if (LOG_DEBUG) logArgs(LogLevelEnum.DEBUG, handle, format, args);
             }
+
+            @Override
+            public void trace(String message) {
+                if (LOG_TRACE) log(LogLevelEnum.TRACE, handle, message, null);
+            }
+
+            @Override
+            public void trace(String format, Object... args) {
+                if (LOG_TRACE) logArgs(LogLevelEnum.TRACE, handle, format, args);
+            }
+
+            @Override
+            public void fatal(String message) {
+                if (LOG_FATAL) log(LogLevelEnum.FATAL, handle, message, null);
+            }
+
+            @Override
+            public void fatal(String format, Object... args) {
+                if (LOG_FATAL) logArgs(LogLevelEnum.FATAL, handle, format, args);
+            }
         };
     }
 
@@ -144,23 +174,15 @@ public class Log implements LogInterface {
     }
 
     @Override
-    public void setInfo(boolean b) {
-        LOG_INFO = b;
-    }
-
-    @Override
-    public void setWarn(boolean b) {
-        LOG_WARN = b;
-    }
-
-    @Override
-    public void setError(boolean b) {
-        LOG_ERROR = b;
-    }
-
-    @Override
-    public void setDebug(boolean b) {
-        LOG_DEBUG = b;
+    public void set(LogLevelEnum lle, boolean b) {
+        switch (lle) {
+            case INFO -> LOG_INFO = b;
+            case WARN -> LOG_WARN = b;
+            case ERROR -> LOG_ERROR = b;
+            case DEBUG -> LOG_DEBUG = b;
+            case TRACE -> LOG_TRACE = b;
+            case FATAL -> LOG_FATAL = b;
+        };
     }
 
     @Override
@@ -169,22 +191,14 @@ public class Log implements LogInterface {
     }
 
     @Override
-    public boolean isEnableInfo() {
-        return LOG_INFO;
-    }
-
-    @Override
-    public boolean isEnableWarn() {
-        return LOG_WARN;
-    }
-
-    @Override
-    public boolean isEnableError() {
-        return LOG_ERROR;
-    }
-
-    @Override
-    public boolean isEnableDebug() {
-        return LOG_DEBUG;
+    public boolean isEnable(LogLevelEnum lle) {
+        return switch (lle) {
+            case INFO -> LOG_INFO;
+            case WARN -> LOG_WARN;
+            case ERROR -> LOG_ERROR;
+            case DEBUG -> LOG_DEBUG;
+            case TRACE -> LOG_TRACE;
+            case FATAL -> LOG_FATAL;
+        };
     }
 }

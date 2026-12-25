@@ -16,4 +16,12 @@ public interface Logger {
     void debug(String s);
 
     void debug(String s, Object... o);
+
+    void trace(String s);
+
+    void trace(String s, Object... o);
+
+    void fatal(String s);
+
+    void fatal(String s, Object... o);
 }

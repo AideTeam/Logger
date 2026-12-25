@@ -3,14 +3,8 @@ package dev.aide.logger;
 public interface LogInterface {
     Logger getLogger(String handle);
     Logger getLogger(Class<?> clazz);
+    void set(LogLevelEnum lle, boolean b);
     void setColor(boolean b);
-    void setInfo(boolean b);
-    void setWarn(boolean b);
-    void setError(boolean b);
-    void setDebug(boolean b);
+    boolean isEnable(LogLevelEnum lle);
     boolean isEnableColor();
-    boolean isEnableInfo();
-    boolean isEnableWarn();
-    boolean isEnableError();
-    boolean isEnableDebug();
 }
